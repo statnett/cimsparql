@@ -1,0 +1,34 @@
+# Name: Converters
+PREFIX cim: <http://iec.ch/TC57/2013/CIM-schema-cim16#>
+PREFIX ALG: <http://www.alstom.com/grid/CIM-schema-cim15-extension#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX SN: <http://www.statnett.no/CIM-schema-cim15-extension#>
+SELECT ?mrid ?name ?terminal ?connectivity_node ?controller ?controller_factor ?loss0 ?loss1 ?loss2 ?vdcn WHERE {
+  VALUES ?sequence_number { 1 "1" }
+  VALUES ?analysis_enabled { true "true" }
+  ?converter cim:IdentifiedObject.mRID ?mrid ;
+             cim:IdentifiedObject.name ?name ;
+             ALG:VoltageSourceConverter.DCPole | ALG:DCConverter.DCPole ?pole .
+  [] cim:IdentifiedObject.mRID ?terminal ;
+     cim:Terminal.ConnectivityNode/cim:IdentifiedObject.mRID ?connectivity_node ;
+     cim:Terminal.ConductingEquipment ?converter ;
+     cim:ACDCTerminal.sequenceNumber ?sequence_number .
+  {
+    SELECT ?pole (MAX(xsd:float(STR(?controller_factor))) / COUNT(*) AS ?controller_factor) WHERE {
+      ?converter ALG:VoltageSourceConverter.DCPole | ALG:DCConverter.DCPole ?pole .
+      ?pole ALG:DCPole.participationFactor ?controller_factor .
+    }
+    GROUP BY ?pole
+  }
+  ?converter SN:Equipment.networkAnalysisEnable ?analysis_enabled .
+  OPTIONAL {
+    ?converter ALG:VoltageSourceConverter.loss0 ?_loss0 ;
+               ALG:VoltageSourceConverter.loss1 ?_loss1 ;
+               ALG:VoltageSourceConverter.loss2 ?_loss2 .
+    ?pole cim:ConductingEquipment.BaseVoltage/cim:BaseVoltage.nominalVoltage ?_vdcn ;
+  }
+  BIND (COALESCE(?_loss0, 0.0) AS ?loss0)
+  BIND (COALESCE(?_loss1, 0.0) AS ?loss1)
+  BIND (COALESCE(?_loss2, 0.0) AS ?loss2)
+  BIND (COALESCE(?_vdcn, 0.0) AS ?vdcn)
+}

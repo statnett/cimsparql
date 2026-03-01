@@ -1,0 +1,14 @@
+# Name: Full model EQ
+PREFIX md: <http://iec.ch/TC57/61970-552/ModelDescription/1#>
+SELECT ?model ?created ?profile ?version ?description WHERE {
+  ?model md:Model.description ?description ;
+         md:Model.created ?created .
+  OPTIONAL {
+    ?model md:Model.profile ?nullable_profile
+  }
+  OPTIONAL {
+    ?model md:Model.version ?nullable_version
+  }
+  BIND (COALESCE(?nullable_profile, "http://entsoe.eu/CIM/EquipmentCore/3/1") AS ?profile)
+  BIND (COALESCE(?nullable_version, "") AS ?version)
+}

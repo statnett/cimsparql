@@ -1,0 +1,7 @@
+# Name: Base voltage EQ
+PREFIX cim: <http://iec.ch/TC57/2010/CIM-schema-cim15#>
+SELECT ?mrid ?un WHERE {
+  # Find the nominal voltage from the base voltage associated with the topological node
+  [] cim:Terminal.ConnectivityNode/cim:ConnectivityNode.ConnectivityNodeContainer/cim:VoltageLevel.BaseVoltage/cim:BaseVoltage.nominalVoltage ?un ;
+     cim:IdentifiedObject.mRID ?mrid .
+}

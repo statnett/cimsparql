@@ -1,0 +1,38 @@
+# Name: Transformer branches EQ
+PREFIX cim: <http://iec.ch/TC57/2010/CIM-schema-cim15#>
+PREFIX SN: <http://www.statnett.no/CIM-schema-cim15-extension#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT ?mrid
+       ?name
+       ?un
+       ?x
+       ?rate
+       ?angle
+       ?ratio
+       ?terminal_1
+       ?connectivity_node_1
+       ?power_transformer
+       ?ubase
+       (COALESCE(?_step_voltage_increment, 0.0) AS ?step_voltage_increment)
+       (COALESCE(?_neutral_step, 0.0) AS ?neutral_step)
+       (COALESCE(?_normal_step, 0.0) AS ?normal_step) WHERE {
+  VALUES ?network_analysis { true "true" }
+  ?p_transformer cim:IdentifiedObject.mRID ?power_transformer ;
+                 SN:Equipment.networkAnalysisEnable ?network_analysis .
+  ?winding cim:TransformerEnd.Terminal ?terminal ;
+           cim:IdentifiedObject.mRID ?mrid ;
+           cim:IdentifiedObject.name ?name ;
+           cim:PowerTransformerEnd.PowerTransformer ?p_transformer ;
+           cim:PowerTransformerEnd.ratedU ?ubase ;
+           cim:PowerTransformerEnd.phaseAngleClock ?angle_clock ;
+           cim:PowerTransformerEnd.x ?x .
+  ?terminal cim:IdentifiedObject.mRID ?terminal_1 ;
+            cim:Terminal.ConnectivityNode/cim:IdentifiedObject.mRID ?connectivity_node_1 .
+  OPTIONAL {
+    ?tap_changer cim:RatioTapChanger.TransformerEnd ?winding ;
+                 cim:RatioTapChanger.stepVoltageIncrement ?_step_voltage_increment ;
+                 cim:TapChanger.neutralStep ?_neutral_step ;
+                 cim:TapChanger.normalStep ?_normal_step
+  } .
+  BIND (xsd:double(30.0) * xsd:double(STR(?angle_clock)) AS ?angle)
+}

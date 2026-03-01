@@ -1,0 +1,49 @@
+# Name: synchronous machines EQ
+PREFIX cim: <http://iec.ch/TC57/2010/CIM-schema-cim15#>
+PREFIX SN: <http://www.statnett.no/CIM-schema-cim15-extension#>
+SELECT ?mrid
+       ?name
+       ?market_code
+       ?station_group
+       ?max_p
+       ?min_p
+       ?merit_order
+       ?sn
+       (STRAFTER(STR(?gen_type), "#") AS ?generator_type)
+       ?terminal
+       ?connectivity_node
+       (STRAFTER(STR(?storage_type_enum), "HydroPlantStorageKind.") AS ?storage_type)
+       ?schedule_resource
+       ?afrr_prequalified WHERE {
+  VALUES ?network_analysis { true "true" }
+  ?machine a cim:SynchronousMachine ;
+           cim:IdentifiedObject.mRID ?machine_mrid ;
+           cim:IdentifiedObject.name ?name ;
+           cim:RotatingMachine.ratedS ?sn ;
+           cim:SynchronousMachine.type cim:SynchronousMachineType.generator ;
+           cim:SynchronousMachine.GeneratingUnit ?gen_unit ;
+           SN:Equipment.networkAnalysisEnable ?network_analysis .
+  [] cim:Terminal.ConductingEquipment ?machine ;
+     cim:IdentifiedObject.mRID ?terminal ;
+     cim:Terminal.ConnectivityNode/cim:IdentifiedObject.mRID ?connectivity_node .
+  ?gen_unit cim:IdentifiedObject.mRID ?gen_unit_mrid ;
+            cim:GeneratingUnit.minOperatingP ?min_p ;
+            cim:GeneratingUnit.maxOperatingP ?max_p ;
+            a ?gen_type .
+  BIND (COALESCE(?gen_unit_mrid, ?machine_mrid) AS ?mrid)
+  OPTIONAL {
+    ?gen_unit cim:HydroGeneratingUnit.HydroPowerPlant/SN:HydroPowerPlant.hydroPlantStorageType ?storage_type_enum .
+  }
+  OPTIONAL {
+    ?gen_unit SN:GeneratingUnit.marketCode ?market_code ;
+              SN:GeneratingUnit.groupAllocationWeight ?merit_order ;
+              SN:GeneratingUnit.ScheduleResource ?ScheduleResource .
+    ?ScheduleResource SN:ScheduleResource.marketCode ?station_group ;
+                      cim:IdentifiedObject.mRID ?schedule_resource ;
+                      cim:IdentifiedObject.name ?station_group_name .
+  }
+  # # Optionally extract non-CIM standard properties generating units
+  BIND (EXISTS {
+    ?gen_unit SN:GeneratingUnit.ScheduleFRRResource []
+  } AS ?afrr_prequalified)
+}

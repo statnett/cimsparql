@@ -1,0 +1,39 @@
+# Name: AC Lines EQ
+PREFIX cim: <http://iec.ch/TC57/2013/CIM-schema-cim16#>
+PREFIX SN: <http://www.statnett.no/CIM-schema-cim15-extension#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT ?mrid ?name ?rate ?un ?x ?terminal_1 ?terminal_2 ?connectivity_node_1 ?connectivity_node_2 WHERE {
+  # Extract properties for ACLineSegments
+  VALUES ?sequence_number_1 { 1 "1" }
+  VALUES ?sequence_number_2 { 2 "2" }
+  VALUES ?analysis_enabled { true "true" }
+  VALUES ?reactance { cim:ACLineSegment.x cim:SeriesCompensator.x }
+  ?conducting_equipment ?reactance ?x ;
+                        cim:IdentifiedObject.mRID ?mrid ;
+                        cim:IdentifiedObject.name ?name ;
+                        SN:Equipment.networkAnalysisEnable ?analysis_enabled ;
+                        cim:ConductingEquipment.BaseVoltage/cim:BaseVoltage.nominalVoltage ?un .
+  [] cim:IdentifiedObject.mRID ?terminal_1 ;
+     cim:Terminal.ConnectivityNode/cim:IdentifiedObject.mRID ?connectivity_node_1 ;
+     cim:Terminal.ConductingEquipment ?conducting_equipment ;
+     cim:ACDCTerminal.sequenceNumber ?sequence_number_1 .
+  [] cim:IdentifiedObject.mRID ?terminal_2 ;
+     cim:Terminal.ConnectivityNode/cim:IdentifiedObject.mRID ?connectivity_node_2 ;
+     cim:Terminal.ConductingEquipment ?conducting_equipment ;
+     cim:ACDCTerminal.sequenceNumber ?sequence_number_2 .
+  OPTIONAL {
+    [] cim:OperationalLimit.OperationalLimitSet/cim:OperationalLimitSet.Equipment ?conducting_equipment ;
+       a cim:ActivePowerLimit ;
+       cim:IdentifiedObject.name 'Normal@20' ;
+       cim:ActivePowerLimit.value ?power_limit .
+  }
+  OPTIONAL {
+    [] cim:OperationalLimit.OperationalLimitSet/cim:OperationalLimitSet.Equipment ?conducting_equipment ;
+       a cim:CurrentLimit ;
+       cim:IdentifiedObject.name 'Normal@20' ;
+       cim:CurrentLimit.value ?_rate .
+    # Convert rate from current to power using √3 * U [kV] * I [A] / 1000.0 [MVA]
+    BIND (1.7320508075688772 * xsd:float(STR(?un)) * xsd:float(STR(?_rate)) / 1000.0 AS ?current_limit)
+  } .
+  BIND (COALESCE(?power_limit, ?current_limit, -1.0) AS ?rate)
+}

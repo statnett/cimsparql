@@ -1,0 +1,24 @@
+# Name: Connectivity nodes EQ
+PREFIX cim: <http://iec.ch/TC57/2010/CIM-schema-cim15#>
+PREFIX SN: <http://www.statnett.no/CIM-schema-cim15-extension#>
+PREFIX entsoeSecretariat: <http://entsoe.eu/Secretariat/ProfileExtension/1#>
+SELECT ?terminal ?mrid ?container ?container_name ?un ?base_voltage_mrid ?bidzone ?area WHERE {
+  VALUES ?analysis_enabled { true "true" }
+  [] cim:Terminal.ConnectivityNode ?con_node ;
+     cim:IdentifiedObject.mRID ?terminal ;
+     cim:Terminal.ConductingEquipment/SN:Equipment.networkAnalysisEnable ?analysis_enabled .
+  ?con_node cim:ConnectivityNode.ConnectivityNodeContainer ?con_node_container ;
+            cim:IdentifiedObject.mRID ?mrid .
+  # Extract properties from the connectivity node container associated with each topological node
+  ?con_node_container cim:VoltageLevel.BaseVoltage ?base_voltage ;
+                      cim:VoltageLevel.Substation ?_substation .
+  ?base_voltage cim:BaseVoltage.nominalVoltage ?un ;
+                cim:IdentifiedObject.mRID ?base_voltage_mrid .
+  # Extract information about the substation associated with the connectivity node container
+  ?_substation cim:IdentifiedObject.mRID ?container ;
+               cim:IdentifiedObject.name ?container_name ;
+               cim:Substation.Region/cim:SubGeographicalRegion.Region/cim:IdentifiedObject.name ?area .
+  OPTIONAL {
+    ?_substation SN:Substation.MarketDeliveryPoint/SN:MarketDeliveryPoint.BiddingArea/entsoeSecretariat:IdentifiedObject.energyIdentCodeEIC ?bidzone
+  } .
+}

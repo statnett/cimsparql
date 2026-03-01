@@ -1,0 +1,23 @@
+# Name: Lines EQ
+PREFIX cim: <http://iec.ch/TC57/2013/CIM-schema-cim16#>
+PREFIX SN: <http://www.statnett.no/CIM-schema-cim15-extension#>
+SELECT ?mrid ?name ?un ?x ?terminal_1 ?terminal_2 ?connectivity_node_1 ?connectivity_node_2 WHERE {
+  # Extract properties for ACLineSegments
+  VALUES ?sequence_number_1 { 1 "1" }
+  VALUES ?sequence_number_2 { 2 "2" }
+  VALUES ?analysis_enabled { true "true" }
+  VALUES ?reactance { cim:ACLineSegment.x cim:SeriesCompensator.x }
+  ?conducting_equipment ?reactance ?x ;
+                        cim:IdentifiedObject.mRID ?mrid ;
+                        cim:IdentifiedObject.name ?name ;
+                        SN:Equipment.networkAnalysisEnable ?analysis_enabled ;
+                        cim:ConductingEquipment.BaseVoltage/cim:BaseVoltage.nominalVoltage ?un .
+  [] cim:IdentifiedObject.mRID ?terminal_1 ;
+     cim:Terminal.ConnectivityNode/cim:IdentifiedObject.mRID ?connectivity_node_1 ;
+     cim:Terminal.ConductingEquipment ?conducting_equipment ;
+     cim:ACDCTerminal.sequenceNumber ?sequence_number_1 .
+  [] cim:IdentifiedObject.mRID ?terminal_2 ;
+     cim:Terminal.ConnectivityNode/cim:IdentifiedObject.mRID ?connectivity_node_2 ;
+     cim:Terminal.ConductingEquipment ?conducting_equipment ;
+     cim:ACDCTerminal.sequenceNumber ?sequence_number_2 .
+}

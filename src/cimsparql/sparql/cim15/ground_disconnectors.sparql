@@ -1,0 +1,7 @@
+# Name: Ground disconnectors EQ
+PREFIX cim: <http://iec.ch/TC57/2010/CIM-schema-cim15#>
+SELECT ?mrid ?terminal WHERE {
+  ?switch cim:IdentifiedObject.mRID ?mrid ;
+          a cim:GroundDisconnector ;
+          ^cim:Terminal.ConductingEquipment ?terminal .
+}
