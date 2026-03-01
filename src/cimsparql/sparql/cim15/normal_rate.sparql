@@ -1,0 +1,21 @@
+# Name: Normal rate EQ
+PREFIX cim: <http://iec.ch/TC57/2010/CIM-schema-cim15#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT ?mrid ?rate ?type WHERE {
+  {
+    [] cim:IdentifiedObject.name 'Normal@20' ;
+       cim:IdentifiedObject.mRID ?mrid ;
+       cim:ActivePowerLimit.value ?rate .
+    BIND ("ActivePowerLimit" AS ?type)
+  }
+  UNION {
+    [] a cim:CurrentLimit ;
+       cim:IdentifiedObject.mRID ?mrid ;
+       cim:OperationalLimit.OperationalLimitSet/cim:OperationalLimitSet.Equipment/cim:ConductingEquipment.BaseVoltage/cim:BaseVoltage.nominalVoltage ?un ;
+       cim:IdentifiedObject.name 'Normal@20' ;
+       cim:CurrentLimit.value ?_rate .
+    # Convert rate from current to power using √3 * U [kV] * I [A] / 1000.0 [MVA]
+    BIND (1.7320508075688772 * xsd:float(STR(?un)) * xsd:float(STR(?_rate)) / 1000.0 AS ?rate)
+    BIND ("CurrentLimit" AS ?type)
+  }
+}

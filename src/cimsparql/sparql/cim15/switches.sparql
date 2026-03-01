@@ -1,0 +1,30 @@
+# Name: switches EQ
+PREFIX cim: <http://iec.ch/TC57/2010/CIM-schema-cim15#>
+PREFIX SN: <http://www.statnett.no/CIM-schema-cim15-extension#>
+SELECT ?mrid
+       ?equipment_type
+       ?normal_open
+       ?terminal_1
+       ?terminal_2
+       ?connectivity_node_1
+       ?connectivity_node_2
+       ?name WHERE {
+  VALUES ?sequence_number_1 { 1 "1" }
+  VALUES ?sequence_number_2 { 2 "2" }
+  VALUES ?analysis_enabled { true "true" }
+  VALUES ?type { cim:Disconnector cim:Breaker }
+  ?switch a ?type ;
+          cim:IdentifiedObject.mRID ?mrid ;
+          cim:Switch.normalOpen ?normal_open ;
+          cim:IdentifiedObject.name ?name ;
+          SN:Equipment.networkAnalysisEnable ?analysis_enabled .
+  BIND (STRAFTER(STR(?type), "#") AS ?equipment_type)
+  [] cim:Terminal.ConductingEquipment ?switch ;
+     cim:IdentifiedObject.mRID ?terminal_1 ;
+     cim:Terminal.ConnectivityNode/cim:IdentifiedObject.mRID ?connectivity_node_1 ;
+     cim:Terminal.sequenceNumber ?sequence_number_1 .
+  [] cim:Terminal.ConductingEquipment ?switch ;
+     cim:IdentifiedObject.mRID ?terminal_2 ;
+     cim:Terminal.ConnectivityNode/cim:IdentifiedObject.mRID ?connectivity_node_2 ;
+     cim:Terminal.sequenceNumber ?sequence_number_2 .
+}
