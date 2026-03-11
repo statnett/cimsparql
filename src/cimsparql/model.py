@@ -104,7 +104,7 @@ class Model:
     ) -> None:
         self.clients = clients
         self.config = config or ModelConfig()
-        self.mapper = mapper or TypeMapper(self.get_client("Type mapper"))
+        self.mapper = mapper or TypeMapper()
 
     @property
     def distinct_clients(self) -> list[GraphDBClient]:

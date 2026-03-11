@@ -13,7 +13,7 @@ from pandera.typing import DataFrame
 
 from cimsparql import type_mapper
 from cimsparql.data_models import CoercingSchema
-from cimsparql.graphdb import GraphDBClient, RestApi, ServiceConfig
+from cimsparql.graphdb import RestApi, ServiceConfig
 
 if TYPE_CHECKING:
     from typing import Any
@@ -39,31 +39,9 @@ def test_python_type_map_bool():
     assert not type_converter("FALSE")
 
 
-def test_get_map_empty_pandas(httpserver: HTTPServer):
-    service_cfg = init_triple_store_server(httpserver)
-    client = GraphDBClient(service_cfg)
-    mapper = type_mapper.TypeMapper(client)
-    assert mapper.get_map() == {}
-
-
-def test_map_data_types(httpserver: HTTPServer):
-    results = {
-        "sparql_type": ["http://c#Degrees", "http://c#Status", "http://c#Amount"],
-        "range": ["http://x#Float", "http://x#Bool", "http://x#Integer"],
-    }
-
-    # Represent result as a sparql_result
-    sparql_result = {
-        "head": {"vars": list(results.keys())},
-        "results": {
-            "bindings": [{k: {"type": "literal", "value": v[i]} for k, v in results.items()} for i in range(3)]
-        },
-    }
-    service_cfg = init_triple_store_server(httpserver, sparql_result)
-
+def test_map_data_types():
     types = {"http://c#Degrees": float, "http://c#Status": bool, "http://c#Amount": int}
-    client = GraphDBClient(service_cfg)
-    tm = type_mapper.TypeMapper(client, custom_additions=types)
+    tm = type_mapper.TypeMapper(custom_additions=types)
 
     angles = pd.DataFrame(
         {
@@ -119,16 +97,15 @@ def test_xsd_types(dtype: str, test: tuple[str, Any]):
 @pytest.mark.parametrize(
     ("cim_version", "have_cim_version"),
     [
-        ("10", False),
-        # Because of the default prefixes, 16 is default. Thus, it should be present
-        ("16", True),
+        ("cim9", False),
+        ("http://iec.ch/TC57/2010/CIM-schema-cim15", True),
+        ("http://iec.ch/TC57/2013/CIM-schema-cim16", True),
+        ("http://iec.ch/TC57/CIM100", True),
     ],
 )
-def test_have_cim_version(httpserver: HTTPServer, cim_version: int, have_cim_version: bool):
-    service_cfg = init_triple_store_server(httpserver)
-    client = GraphDBClient(service_cfg)
-    tm = type_mapper.TypeMapper(client)
-    assert tm.have_cim_version(str(cim_version)) == have_cim_version
+def test_have_cim_version(cim_version: str, have_cim_version: bool):
+    tm = type_mapper.TypeMapper()
+    assert tm.have_cim_version(cim_version) == have_cim_version
 
 
 class FloatSchema(CoercingSchema):
@@ -145,21 +122,17 @@ FloatDataFrame = DataFrame[FloatSchema]
         ({"float_col": ["1.0", None]}, {"float_col": [1.0, np.nan]}),
     ],
 )
-def test_coerce_missing_type(httpserver: HTTPServer, in_data: dict[str, Any], out_data: dict[str, Any]):
-    service_config = init_triple_store_server(httpserver)
+def test_coerce_missing_type(in_data: dict[str, Any], out_data: dict[str, Any]):
     in_df, out_df = pd.DataFrame(in_data), pd.DataFrame(out_data)
-    client = GraphDBClient(service_config)
-    mapper = type_mapper.TypeMapper(client)
+    mapper = type_mapper.TypeMapper()
 
     col_map = {"float_col": "http://non-existent#type"}
     df = FloatDataFrame(mapper.map_data_types(in_df, col_map))
     pd.testing.assert_frame_equal(df, out_df)
 
 
-def test_coerce_float_from_literal(httpserver: HTTPServer):
-    service_config = init_triple_store_server(httpserver)
-    client = GraphDBClient(service_config)
-    mapper = type_mapper.TypeMapper(client)
+def test_coerce_float_from_literal():
+    mapper = type_mapper.TypeMapper()
 
     # Set the type to literal which could happen if the triple store contains non-typed entries.
     # The panders schemas should still be able to cast into the correct type
