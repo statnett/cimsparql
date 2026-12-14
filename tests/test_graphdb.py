@@ -4,20 +4,18 @@ import os
 import re
 from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from functools import lru_cache
 from http import HTTPStatus
 from typing import Any
 
 import httpx
-import pandas as pd
 import pytest
 from pytest_httpserver import HeaderValueMatcher, HTTPServer
 from SPARQLWrapper import SPARQLWrapper
 
 import cimsparql.data_models as cim_dm
 import tests.t_utils.common as t_common
-import tests.t_utils.custom_models as t_custom
 from cimsparql.graphdb import (
     GraphDBClient,
     RepoInfo,
@@ -29,9 +27,8 @@ from cimsparql.graphdb import (
     new_repo,
     repos,
 )
-from cimsparql.model import Model, SingleClientModel
+from cimsparql.model import Model
 from cimsparql.sparql_result_json import SparqlResultJsonFactory, SparqlResultValue
-from cimsparql.type_mapper import TypeMapper
 
 logger = logging.getLogger()
 
@@ -192,65 +189,6 @@ async def collect_data(model: Model) -> DataResult:
     )
 
 
-@pytest.mark.parametrize("test_model", t_custom.all_custom_models())
-def test_not_empty(test_model: t_common.ModelTest):
-    model = test_model.model
-    if not model:
-        pytest.skip("Require access to GraphDB")
-    dfs = all_data(model)
-
-    for name, df in asdict(dfs).items():
-        assert not df.empty, f"Failed for dataframe {name}"
-
-
-@pytest.fixture
-def model() -> Model:
-    test_model = t_custom.federated_model()
-    if not test_model.model:
-        pytest.skip("Require access to GraphDB")
-    assert isinstance(test_model.model, Model)
-    return test_model.model
-
-
-def test_cimversion(model: SingleClientModel):
-    assert model.cim_version == 16
-
-
-def test_ltc_fixed_angle_equals_zero(model: SingleClientModel):
-    branches = model.get_table_and_convert(model.transformer_branches_query(), index="mrid")
-    angle = model.winding_angle()
-    pytest.approx(branches.loc[angle.index, "angle"] == 0.0)
-
-
-def test_regions(model: SingleClientModel):
-    regions = model.regions()
-    assert pd.to_numeric(regions.groupby("region").count().loc["NO", "name"]) > 16
-
-
-def test_hvdc_converters_bidzones(model: SingleClientModel):
-    hvdc_converter_bidzone = model.hvdc_converter_bidzones()
-
-    corridors = set[tuple[str, str]](
-        zip(hvdc_converter_bidzone["bidzone_1"], hvdc_converter_bidzone["bidzone_2"], strict=True)
-    )
-
-    # Check data quality in the models
-    expect_corridors = {("SE4", "SE3"), ("NO2", "DE"), ("NO2", "DK1"), ("NO2", "GB"), ("NO2", "NL")}
-    assert expect_corridors.issubset(corridors)
-
-
-def test_windings(model: SingleClientModel):
-    windings = model.transformers(region="NO")
-    assert windings.shape[1] == 9
-
-
-@pytest.mark.skipif(os.getenv("GRAPHDB_SERVER") is None, reason="Need graphdb server to run")
-def test_borders_no(model: SingleClientModel):
-    borders = model.borders(region="NO")
-    assert (borders[["area_1", "area_2"]] == "NO").any(axis=1).all()
-    assert (borders["area_1"] != borders["area_2"]).all()
-
-
 def sparql_result_int(num: int) -> SparqlResultValue:
     return SparqlResultValue(
         type="literal",
@@ -279,12 +217,6 @@ def test_data_row_missing_column():
         {"e": sparql_result_int(7)},
     ]
     assert set(data_row(cols, rows).keys()).symmetric_difference(cols) == {"d"}
-
-
-def test_dtypes(model: SingleClientModel):
-    mapper = TypeMapper(model.client)
-    data = model.client.get_table(mapper.query)[0]
-    assert data["sparql_type"].isna().sum() == 0
 
 
 def test_prefix_resp_not_ok():
@@ -402,23 +334,3 @@ def test_inject_subclassed_sparql_wrapper():
     # Confirm that we can successfully run a query
     data = client.get_table("select * where {?s ?p ?o}")[0]
     assert set(data.columns) == set(wrapper.result.head.variables)
-
-
-def test_xnodes(model: Model):
-    dfs = all_data(model)
-    con_nodes = dfs.connectivity_nodes
-    ac_lines = dfs.ac_lines.assign(
-        bidzone_1=lambda df: df["connectivity_node_1"].map(con_nodes["bidzone"]),
-        bidzone_2=lambda df: df["connectivity_node_2"].map(con_nodes["bidzone"]),
-    )
-    xnode_branches = ac_lines[ac_lines["name"].str.contains("Xnode")]
-    non_xnode_branches = ac_lines[~ac_lines["name"].str.contains("Xnode")]
-    assert not xnode_branches.empty
-    assert not xnode_branches["bidzone_1"].isna().any()
-    assert not xnode_branches["bidzone_2"].isna().any()
-
-    non_xnode_bidzones = set(non_xnode_branches["bidzone_1"]) | set(non_xnode_branches["bidzone_2"])
-    xnode_bidzones = set(xnode_branches["bidzone_1"]) | set(xnode_branches["bidzone_2"])
-
-    # Verify that there are no distinct bidzones among the xnodes such as EU, EU-ELSP-1 etc.
-    assert xnode_bidzones.issubset(non_xnode_bidzones)

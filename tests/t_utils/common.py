@@ -43,18 +43,7 @@ def initialized_rdf4j_repo() -> GraphDBClient:
 
 
 def rdf4j_url() -> str:
-    if os.getenv("CI"):
-        # Running on GitHub
-        return "localhost:8080/rdf4j-server"
-
-    return os.getenv("RDF4J_URL", "")
-
-
-def blazegraph_url() -> str:
-    if os.getenv("CI"):
-        # Running on GitHub
-        return "localhost:9999/blazegraph/namespace"
-    return os.getenv("BLAZEGRAPH_URL", "")
+    return "localhost:8080/rdf4j-server" if os.getenv("CI") else os.getenv("RDF4J_URL", "")
 
 
 def check_model(test_model: ModelTest) -> None:

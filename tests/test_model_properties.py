@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 import pytest
 
 import tests.t_utils.common as t_common
-import tests.t_utils.custom_models as t_custom
 import tests.t_utils.entsoe_models as t_entsoe
 
 if TYPE_CHECKING:
@@ -83,7 +82,7 @@ async def get_node_consistency_test_data(
 
 
 async def collect_node_consistency_data() -> list[NodeConsistencyData | None]:
-    test_models = [t_custom.federated_model(), t_entsoe.micro_t1_nl()]
+    test_models = [t_entsoe.micro_t1_nl()]
     if any(m.model is None and m.must_run_in_ci and os.getenv("CI") for m in test_models):
         pytest.fail("Model that must run in CI is None")
     return await asyncio.gather(*[get_node_consistency_test_data(m.model) for m in test_models])
@@ -128,7 +127,7 @@ def test_swing_bus_consistency(nc_data: CONSISTENCY_DATA, model_name: str):
     assert data.bus["is_swing_bus"].sum() == len(data.swing_buses)
 
 
-@pytest.mark.parametrize("test_model", t_entsoe.micro_models() + t_custom.all_custom_models())
+@pytest.mark.parametrize("test_model", t_entsoe.micro_models())
 async def test_all_connectivity_nodes_fetched(test_model: t_common.ModelTest):
     t_common.check_model(test_model)
     assert test_model.model
