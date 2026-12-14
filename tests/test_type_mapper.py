@@ -169,15 +169,5 @@ def test_coerce_float_from_literal(httpserver: HTTPServer):
     # None should now be preserved by the mapper
     df = mapper.map_data_types(df, col_map)
     float_value = df.loc[1, "float_col"]
-    if next(int(version) for version in pd.__version__.split(".")) >= 3:
-        assert isinstance(float_value, float)
-        assert pd.isna(float_value)
-    else:
-        assert float_value is None
-
-        df = FloatDataFrame(df)
-
-        # Now the None value should be casted into np.nan
-        missing = df.loc[1, "float_col"]
-        assert missing is not None
-        assert pd.isna(missing)
+    assert isinstance(float_value, float)
+    assert pd.isna(float_value)
