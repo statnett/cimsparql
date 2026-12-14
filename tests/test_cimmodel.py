@@ -118,7 +118,7 @@ def test_correlation_id(httpserver: HTTPServer):
     # Run from within context
     with model:
         model.get_table_and_convert(query1)  # Runs from first client
-        assert correlation_picker.correlation_id
+        assert correlation_picker.correlation_id is not None
         assert is_uuid(correlation_picker.correlation_id)
 
         c_id = correlation_picker.correlation_id

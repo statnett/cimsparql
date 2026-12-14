@@ -17,7 +17,7 @@ class LoadType(StrEnum):
 class CoercingSchema(pa.DataFrameModel):
     """Base schema that configures coercing."""
 
-    class Config(BaseConfig):
+    class Config(BaseConfig):  # ty: ignore[incompatible-attribute-override]
         """Pandas DataFrameSchema options."""
 
         coerce = True

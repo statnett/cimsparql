@@ -52,7 +52,10 @@ precision = 2
 
 [tool.coverage.run]
 branch = true
-source = ["cimsparql", "conftest", "tests"]
+omit = [
+  "tests/conftest.py",
+]
+source = ["cimsparql", "tests"]
 
 [tool.pytest]
 addopts = ["-p no:terminalprogress"]
