@@ -45,4 +45,4 @@ repos:
         language: python
         types: [file]
         files: \.sparql$
-        additional_dependencies: [qlue-ls==3.12.1]
+        additional_dependencies: [qlue-ls==3.13.3]
