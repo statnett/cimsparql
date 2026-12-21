@@ -2,9 +2,10 @@ import functools
 import logging
 import os
 import re
+from collections.abc import Generator
 from pathlib import Path
 
-from pyoxigraph import DefaultGraph, Quad, Store
+from pyoxigraph import DefaultGraph, Quad, RdfFormat, Store
 
 import tests.t_utils.common as t_common
 from cimsparql.adaptions import XmlModelAdaptor
@@ -13,6 +14,11 @@ from cimsparql.local_client import LocalClient
 from cimsparql.model import ModelConfig, SingleClientModel, get_federated_cim_model, get_single_client_model
 
 this_dir = Path(__file__).parent
+
+RDFS_DIR = (
+    this_dir.parent.parent / "application-profiles-library" / "CGMES" / "PastReleases" / "v2-4" / "Original" / "RDFS"
+)
+RDFS_GRAPH = "http://cim-rdfs"
 
 logger = logging.getLogger()
 
@@ -75,6 +81,7 @@ def federated_micro_t1() -> t_common.ModelTest:
         logger.info("Federated micro model stats: EQ bytes: %d, TP/SH/SSH bytes: %d", len(remaining), len(tpsvssh))
         tpsvssh_client.upload_rdf(tpsvssh, "n-quads")
         eq_client.upload_rdf(remaining, "n-quads")
+        upload_rdfs(eq_client)
 
         m_cfg = ModelConfig(
             system_state_repo=tpsvssh_client.service_cfg.url + ",infer=false",
@@ -84,6 +91,20 @@ def federated_micro_t1() -> t_common.ModelTest:
     except Exception:
         logger.exception("Failed to get federated cim model")
     return t_common.ModelTest(model, name="micro-federated")
+
+
+def rdfs_files() -> Generator[Path]:
+    return RDFS_DIR.glob("EquipmentProfileCoreOperation*.rdf")
+
+
+def upload_rdfs(client: GraphDBClient, graph: str = RDFS_GRAPH) -> None:
+    for f in rdfs_files():
+        client.upload_rdf(f, "rdf/xml", {"context": f"<{graph}>"})
+
+
+def load_rdfs(store: Store) -> None:
+    for f in rdfs_files():
+        store.load(path=f, format=RdfFormat.RDF_XML, to_graph=DefaultGraph())
 
 
 def upload_micro_model(client: GraphDBClient) -> None:
@@ -101,6 +122,7 @@ def micro_t1_nl() -> t_common.ModelTest:
         if url := t_common.rdf4j_url():
             client = t_common.init_repo_rdf4j(url, "micro_t1_nl")
             upload_micro_model(client)
+            upload_rdfs(client)
             model = SingleClientModel(client)
         else:
             return t_common.ModelTest()
@@ -152,6 +174,8 @@ def pyoxigraph_model(model_kind: str) -> t_common.ModelTest:
     # Add tpsvssh context to the default graph
     for quad in adaptor.all_quads():
         store.add(Quad(quad.subject, quad.predicate, quad.object, DefaultGraph()))
+
+    load_rdfs(store)
 
     # Create a client where 'SERVICE <IRI>' will be stripped from queries
     client = LocalClient(store=store, strip_service_specifier=True)

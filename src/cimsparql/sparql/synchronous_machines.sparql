@@ -18,7 +18,7 @@ SELECT ?mrid
        ?q
        ?connectivity_node
        ?generator_type
-       (STRAFTER(STR(?storage_type_enum), "HydroPlantStorageKind.") AS ?storage_type)
+       ?storage_type
        ?schedule_resource
        ?afrr_prequalified WHERE {
   # Extract properties for synchronous machines.
@@ -39,7 +39,7 @@ SELECT ?mrid
         }
         BIND (COALESCE(?nullable_gen_unit, URI("http://no-gen-unit")) AS ?gen_unit)
         OPTIONAL {
-          ?gen_unit cim:HydroGeneratingUnit.HydroPowerPlant/SN:HydroPowerPlant.hydroPlantStorageType ?storage_type_enum .
+          ?gen_unit cim:HydroGeneratingUnit.HydroPowerPlant/SN:HydroPowerPlant.hydroPlantStorageType/rdfs:label ?storage_type .
         }
         ?terminal cim:Terminal.ConnectivityNode ?con_node .
         ?con_node cim:IdentifiedObject.mRID ?connectivity_node .
