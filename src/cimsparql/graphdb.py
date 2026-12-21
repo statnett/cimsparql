@@ -162,7 +162,7 @@ class GraphDBClient:
     >>> from cimsparql.graphdb import GraphDBClient
     >>> gdbc = GraphDBClient()
     >>> query = 'select * where { ?subject ?predicate ?object } limit 10'
-    >>> df, row = gdbc.get_table(query)xs
+    >>> df, row = gdbc.get_table(query)
 
     Where row is the output of graphdb.data_row
     """
