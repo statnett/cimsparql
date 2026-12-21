@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 from contextlib import contextmanager
 from decimal import Decimal
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pandas as pd
-
-from cimsparql.templates import TYPE_MAPPER_QUERY
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -19,13 +19,17 @@ if TYPE_CHECKING:
 # Type-caster that can be used with pandas. It can be python types, numpy dtypes or string
 # value. Examples: float, "int", int, "string"
 if TYPE_CHECKING:
-    TYPE_CASTER = Callable[[Any], Any] | str
+    TYPE_CASTER = Callable[[Any], Any]
     SPARQL_TYPE = str
     COL_NAME = str
     PREFIX = str
     URI = str
 
+
 as_type_able = [int, float, "Int64", "Int32", "Int16"]
+
+with (Path(__file__).parent / "cim_types.json").open() as file:
+    cim_additions = json.load(file)
 
 
 def to_timedelta(duration: str) -> pd.Timedelta:
@@ -81,52 +85,33 @@ def enforce_no_limit(client: GraphDBClient) -> Generator[GraphDBClient, None, No
         client.update_sparql_parameters()
 
 
-def build_type_map(prefixes: dict[PREFIX, URI]) -> dict[SPARQL_TYPE, TYPE_CASTER]:
-    short_map = {"xsd": XSD_TYPE_MAP, "cim": CIM_TYPE_MAP}
-
+def build_type_map() -> dict[SPARQL_TYPE, TYPE_CASTER]:
+    short_map = {
+        "http://www.w3.org/2001/XMLSchema#": XSD_TYPE_MAP,
+        "http://iec.ch/TC57/2010/CIM-schema-cim15#": CIM_TYPE_MAP,
+        "http://iec.ch/TC57/2013/CIM-schema-cim16#": CIM_TYPE_MAP,
+        "http://iec.ch/TC57/CIM100#": CIM_TYPE_MAP,
+    }
     type_map: dict[SPARQL_TYPE, TYPE_CASTER] = {}
     for namespace, prim_types in short_map.items():
-        if namespace not in prefixes:
-            continue
-        prefix = prefixes[namespace]
-        new_map = {f"{prefix}{dtype}": converter for dtype, converter in prim_types.items()}
+        new_map = {f"{namespace}{dtype}": converter for dtype, converter in prim_types.items()}
         type_map.update(new_map)
     return type_map
 
 
 class TypeMapper:
-    def __init__(
-        self,
-        client: GraphDBClient,
-        custom_additions: dict[str, Any] | None = None,
-    ) -> None:
-        self.client = client
-
-        self.query = TYPE_MAPPER_QUERY.substitute(self.client.prefixes)
+    def __init__(self, custom_additions: dict[str, Any] | None = None) -> None:
         custom_additions = custom_additions or {}
-        self.prim_type_map = build_type_map(self.client.prefixes)
-        self.map = sparql_type_map | self.get_map() | self.prim_type_map | custom_additions
+        self.prim_type_map = build_type_map()
+        self.map = (
+            sparql_type_map
+            | self.prim_type_map
+            | {key: self.prim_type_map.get(value, str_preserve_none) for key, value in cim_additions.items()}
+            | custom_additions
+        )
 
     def have_cim_version(self, cim: str) -> bool:
         return any(cim in val for val in self.map)
-
-    def type_map(self, df: pd.DataFrame) -> dict[str, Any]:
-        return {
-            str(row.sparql_type): self.prim_type_map.get(str(row.range), str_preserve_none) for row in df.itertuples()
-        }
-
-    def get_map(self) -> dict[str, Any]:
-        """Read all metadata from the sparql backend & creates a sparql-type -> python type map.
-
-        Returns:
-            sparql-type -> python type map
-        """
-        with enforce_no_limit(self.client) as c:
-            res = c.get_table(self.query)
-            df = res[0]
-        if df.empty:
-            return {}
-        return self.type_map(df)
 
     def build_type_caster(self, col_map: dict[COL_NAME, SPARQL_TYPE]) -> dict[COL_NAME, TYPE_CASTER]:
         """Construct a direct mapping from column names to a type caster from the."""
@@ -180,5 +165,5 @@ def map_exceptions(df: pd.DataFrame, type_map: dict[COL_NAME, TYPE_CASTER]) -> p
     """
     ex_columns = {c for c, datatype in type_map.items() if datatype not in as_type_able}
     for column in ex_columns:
-        df[column] = df[column].apply(type_map[column])  # ty: ignore[no-matching-overload]
+        df[column] = df[column].apply(type_map[column])
     return df

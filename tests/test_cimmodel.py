@@ -7,7 +7,6 @@ import pytest
 import werkzeug
 from pytest_httpserver import HTTPServer
 from SPARQLWrapper import SPARQLWrapper
-from typing_extensions import override
 
 from cimsparql.adaptions import is_uuid
 from cimsparql.graphdb import GraphDBClient, RestApi, ServiceConfig
@@ -21,14 +20,14 @@ from cimsparql.utils import query_name
 def test_map_data_types():
     config = ServiceConfig(rest_api=RestApi.DIRECT_SPARQL_ENDPOINT)
     client = GraphDBClient(config)
-    cim_model = Model({"default": client}, mapper=LocalTypeMapper(client))
+    cim_model = Model({"default": client}, mapper=TypeMapper())
     assert cim_model.map_data_types
 
 
 def test_not_map_data_types():
     config = ServiceConfig(rest_api=RestApi.DIRECT_SPARQL_ENDPOINT)
     client = GraphDBClient(config)
-    cim_model = Model({"default": client}, mapper=LocalTypeMapper(client))
+    cim_model = Model({"default": client}, mapper=TypeMapper())
     cim_model.client.prefixes.pop("cim")
     assert not cim_model.map_data_types
 
@@ -69,7 +68,7 @@ def test_multi_client_model_defined_clients_exist():
     tpsv = GraphDBClient(config)
     m_cfg = ModelConfig()
 
-    model = get_federated_cim_model(eq, tpsv, m_cfg, LocalTypeMapper(eq))
+    model = get_federated_cim_model(eq, tpsv, m_cfg, TypeMapper())
 
     query_names = list[str]()
     for f in sparql_folder.glob("*.sparql"):
@@ -80,12 +79,6 @@ def test_multi_client_model_defined_clients_exist():
 
     # Verify that all queries with a special client is one of the pre-defined queries
     assert queries_with_client.issubset(query_names)
-
-
-class LocalTypeMapper(TypeMapper):
-    @override
-    def get_map(self) -> dict[str, Any]:
-        return {}
 
 
 class CorrelationIdPicker:
@@ -103,10 +96,7 @@ def test_correlation_id(httpserver: HTTPServer):
     httpserver.expect_request("/sparql").respond_with_handler(correlation_picker.extract_correlation_id)
     config = ServiceConfig(server=httpserver.url_for("/sparql"), rest_api=RestApi.DIRECT_SPARQL_ENDPOINT)
 
-    model = Model(
-        {"name1": GraphDBClient(config), "name2": GraphDBClient(config)},
-        mapper=LocalTypeMapper(GraphDBClient(config)),
-    )
+    model = Model({"name1": GraphDBClient(config), "name2": GraphDBClient(config)}, mapper=TypeMapper())
     query1 = "# Name: name1\nselect * {?s ?p ?o}"
     query2 = "# Name: name2\nselect * {?s ?p ?o}"
 
@@ -185,5 +175,5 @@ class EmptyThreeWindingTransformerSPARQLWrapper(SPARQLWrapper):
 def test_three_winding_empty_result():
     config = ServiceConfig(server="http://some-server", rest_api=RestApi.DIRECT_SPARQL_ENDPOINT)
     client = GraphDBClient(service_cfg=config, sparql_wrapper=EmptyThreeWindingTransformerSPARQLWrapper())
-    model = Model(defaultdict(lambda: client), mapper=LocalTypeMapper(client))
+    model = Model(defaultdict(lambda: client), mapper=TypeMapper())
     assert model.transformer_branches().empty
